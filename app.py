@@ -1,6 +1,7 @@
 import streamlit as st
 import time
 import os
+
 from database.users import verify_user, create_user, reset_password
 from database.db import init_db
 from src.auth.session import init_session, logout_user, login_user
@@ -29,7 +30,7 @@ def find_image(possible_names):
     return None
 
 # ==========================================
-# --- NEW: LOGOUT POPUP FUNCTION ---
+# --- LOGOUT POPUP FUNCTION ---
 # ==========================================
 @st.dialog("🚪 Confirm Logout")
 def logout_confirmation_popup():
@@ -38,12 +39,10 @@ def logout_confirmation_popup():
     
     col1, col2 = st.columns(2)
     with col1:
-        # Cancel button closes the popup automatically when clicked
         if st.button("Cancel", width="stretch"):
             st.rerun()
             
     with col2:
-        # Confirm button safely triggers your logout_user function
         if st.button("Yes, Log Out", type="primary", width="stretch"):
             logout_user()
             st.rerun()
@@ -56,11 +55,10 @@ if not db_connected:
     st.error("🔌 **Database Connection Failed:** Please ensure your IP is whitelisted in MongoDB Atlas.")
 
 # ==========================================
-# --- IMMERSIVE AUTHENTICATION UI ---
+# --- IMMERSIVE SPLIT-SCREEN UI (FIXED) ---
 # ==========================================
 if not st.session_state.logged_in:
     
-    # CSS applies ONLY when the user is logged out (Prevents the white dashboard bug)
     st.markdown("""
         <style>
         /* Hide top header and menu */
@@ -73,121 +71,136 @@ if not st.session_state.logged_in:
             background-color: #f3f4f6; 
         }
 
-        /* ----------------------------------------------------
-           ANIMATIONS
-           ---------------------------------------------------- */
-        @keyframes fadeSlideUp {
-            0% { opacity: 0; transform: translateY(40px); }
-            100% { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes fadeIn {
-            0% { opacity: 0; }
-            100% { opacity: 1; }
+        /* Target the main container to push it down and limit width */
+        [data-testid="block-container"] {
+            padding-top: 6vh;
+            max-width: 1100px; 
         }
 
         /* ----------------------------------------------------
-           THE SPLIT CARD MAGIC
+           THE SPLIT CARD MAGIC (BULLETPROOF FIX)
            ---------------------------------------------------- */
-        /* Target the main Card Container */
-        [data-testid="block-container"] > div > div > div[data-testid="stHorizontalBlock"]:first-of-type {
-            background-color: #ffffff;
-            border-radius: 24px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.08);
-            gap: 0px !important; 
-            align-items: stretch;
-            margin-top: 4vh;
-            animation: fadeSlideUp 0.8s ease-out forwards;
-            overflow: hidden; 
+        /* Remove gap between main columns to make them touch perfectly */
+        [data-testid="stHorizontalBlock"] {
+            gap: 0 !important; 
+        }
+        /* Restore gap for inner form inputs (First Name, Last Name) */
+        form [data-testid="stHorizontalBlock"] {
+            gap: 1rem !important; 
         }
 
-        /* Left Column (The Illustration Panel) */
-        [data-testid="block-container"] > div > div > div[data-testid="stHorizontalBlock"]:first-of-type > div[data-testid="column"]:nth-of-type(1) {
-            background-color: #dbeafe; /* Light Blue */
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            padding: 3rem 2rem !important;
-            animation: fadeIn 1s ease-in forwards;
-        }
-        
-        /* Force elements inside left panel to stay tightly packed */
-        [data-testid="column"]:nth-of-type(1) [data-testid="stVerticalBlock"] {
+        /* Left Side (Image & Text Box) */
+        div[data-testid="column"]:nth-child(1) {
+            background-color: #f8fafc !important; /* Premium light blue-grey */
+            border-radius: 24px 0 0 24px !important;
+            border: 1px solid #e2e8f0 !important;
+            border-right: none !important;
+            padding: 3rem !important;
+            display: flex !important;
+            flex-direction: column !important;
             justify-content: center !important;
             align-items: center !important;
-            gap: 0px !important; 
+            box-shadow: -10px 10px 30px rgba(0,0,0,0.03) !important;
         }
 
-        /* Right Column (The Form Panel) */
-        [data-testid="block-container"] > div > div > div[data-testid="stHorizontalBlock"]:first-of-type > div[data-testid="column"]:nth-of-type(2) {
-            background-color: #ffffff;
+        /* Right Side (Form Box) */
+        div[data-testid="column"]:nth-child(2) {
+            background-color: #ffffff !important;
+            border-radius: 0 24px 24px 0 !important;
+            border: 1px solid #e2e8f0 !important;
+            border-left: none !important;
             padding: 3rem 4rem !important;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            animation: fadeIn 1.2s ease-in forwards;
+            box-shadow: 10px 10px 30px rgba(0,0,0,0.03) !important;
         }
 
-        /* Seamless image blend into the blue panel background */
+        /* RESET the inner columns inside the Form so First/Last name don't break */
+        form div[data-testid="column"] {
+            background-color: transparent !important;
+            border-radius: 0 !important;
+            border: none !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+            display: block !important;
+        }
+
+        /* ----------------------------------------------------
+           IMAGE SIZING & ALIGNMENT (PERFECTLY SET)
+           ---------------------------------------------------- */
+        [data-testid="stImage"] {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
         [data-testid="stImage"] img {
-            mix-blend-mode: multiply;
-            border-radius: 12px;
-            margin-bottom: 0px !important;
+            max-width: 320px !important; /* Prevents image from stretching out of bounds */
+            width: 100% !important;
+            height: auto !important;
+            object-fit: contain;
+            mix-blend-mode: multiply; /* Seamlessly blends image with background */
         }
 
         /* ----------------------------------------------------
            INPUTS & BUTTONS STYLING
            ---------------------------------------------------- */
-        h2 { color: #111827 !important; font-family: 'Inter', sans-serif; font-weight: 800; margin-bottom: 0.2rem;}
-        p { color: #6b7280 !important; font-size: 0.95rem; }
+        h2 { color: #0f172a !important; font-family: 'Inter', sans-serif; font-weight: 800; margin-bottom: 0.2rem; text-align: center;}
+        p { color: #64748b !important; font-size: 0.95rem; text-align: center;}
 
         /* Input Fields */
         .stTextInput label p {
-            color: #374151 !important;
+            color: #334155 !important;
             font-weight: 600 !important;
-            font-size: 0.9rem;
+            font-size: 0.85rem !important;
+            text-align: left !important; /* Keeps labels cleanly aligned left */
         }
         .stTextInput input {
             border-radius: 10px;
-            border: 1.5px solid #e5e7eb;
+            border: 1.5px solid #e2e8f0;
             padding: 12px 16px;
             background-color: #f9fafb;
-            color: #111827;
+            color: #0f172a;
             transition: all 0.3s ease;
         }
         .stTextInput input:focus {
-            border-color: #2563eb;
-            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
             background-color: #ffffff;
         }
 
-        /* Primary Button */
+        /* Primary Button (Bright White Text & Indigo Background) */
         button[kind="primary"] {
-            background-color: #2563eb;
-            color: white;
-            border-radius: 10px;
-            padding: 0.6rem;
-            font-weight: 700;
-            border: none;
-            width: 100%;
-            transition: all 0.3s ease;
+            background-color: #4f46e5 !important; /* Indigo */
+            border-radius: 10px !important;
+            padding: 0.6rem !important;
+            border: none !important;
+            width: 100% !important;
+            transition: all 0.3s ease !important;
         }
-        button[kind="primary"]:hover { background-color: #1d4ed8; transform: translateY(-2px); }
+        button[kind="primary"] * {
+            color: #ffffff !important;
+            font-weight: 800 !important;
+            font-size: 1.05rem !important;
+        }
+        button[kind="primary"]:hover { 
+            background-color: #4338ca !important; 
+            transform: translateY(-2px); 
+        }
 
         /* Secondary Buttons */
         button[kind="secondary"] {
-            background-color: transparent;
-            color: #4b5563;
-            border-radius: 10px;
-            padding: 0.6rem;
-            font-weight: 600;
-            border: 1px solid #d1d5db;
-            width: 100%;
-            transition: all 0.3s ease;
+            background-color: #f8fafc !important;
+            border-radius: 10px !important;
+            padding: 0.6rem !important;
+            border: 1px solid #e2e8f0 !important;
+            width: 100% !important;
+            transition: all 0.3s ease !important;
+        }
+        button[kind="secondary"] * {
+            color: #475569 !important;
+            font-weight: 600 !important;
         }
         button[kind="secondary"]:hover {
-            background-color: #f3f4f6;
-            color: #111827;
+            background-color: #f1f5f9 !important;
         }
         
         [data-testid="stForm"] { border: none !important; padding: 0 !important; }
@@ -201,36 +214,32 @@ if not st.session_state.logged_in:
     with card_col1:
         if st.session_state.auth_view == "Sign In":
             login_img = find_image([
-                "login_image.jpeg", 
-                "login_image.jpg", 
-                "login_image.png",
+                "login_image.jpeg", "login_image.jpg", "login_image.png",
                 "Download 3d male character sitting on a sofa and working on a laptop with thinking pose for free.jpeg"
             ])
             if login_img:
-                st.image(login_img, width="stretch")
+                st.image(login_img, use_container_width=True)
             else:
                 st.markdown("<div style='font-size: 6rem; text-align:center;'>👨‍💻</div>", unsafe_allow_html=True)
-            st.markdown("<h2 style='text-align:center; color:#1e3a8a !important; margin-top: -30px !important; margin-bottom: 0px !important; padding:0;'>Welcome Back!</h2>", unsafe_allow_html=True)
-            st.markdown("<p style='text-align:center; color:#3b82f6 !important; font-weight:500; margin-top: 5px !important; margin-bottom: 0px !important;'>Pick up right where you left off.</p>", unsafe_allow_html=True)
+            st.markdown("<h2>Welcome Back!</h2>", unsafe_allow_html=True)
+            st.markdown("<p>Pick up right where you left off.</p>", unsafe_allow_html=True)
             
         elif st.session_state.auth_view == "Register":
             register_img = find_image([
-                "register_image.jpeg", 
-                "register_image.jpg", 
-                "register_image.png",
+                "register_image.jpeg", "register_image.jpg", "register_image.png",
                 "Crack the Code to Digital Growth 📈.jpeg"
             ])
             if register_img:
-                st.image(register_img, width="stretch")
+                st.image(register_img, use_container_width=True)
             else:
                 st.markdown("<div style='font-size: 6rem; text-align:center;'>🚀</div>", unsafe_allow_html=True)
-            st.markdown("<h2 style='text-align:center; color:#1e3a8a !important; margin-top: -30px !important; margin-bottom: 0px !important; padding:0;'>Join Study OS</h2>", unsafe_allow_html=True)
-            st.markdown("<p style='text-align:center; color:#3b82f6 !important; font-weight:500; margin-top: 5px !important; margin-bottom: 0px !important;'>Crack the code to digital growth.</p>", unsafe_allow_html=True)
+            st.markdown("<h2>Join Study OS</h2>", unsafe_allow_html=True)
+            st.markdown("<p>Crack the code to digital growth.</p>", unsafe_allow_html=True)
             
         elif st.session_state.auth_view == "Reset Password":
             st.markdown("<div style='font-size: 6rem; text-align:center;'>🔐</div>", unsafe_allow_html=True)
-            st.markdown("<h2 style='text-align:center; color:#1e3a8a !important; margin-top: -30px !important; margin-bottom: 0px !important; padding:0;'>Secure Account</h2>", unsafe_allow_html=True)
-            st.markdown("<p style='text-align:center; color:#3b82f6 !important; font-weight:500; margin-top: 5px !important; margin-bottom: 0px !important;'>Let's get you back inside safely.</p>", unsafe_allow_html=True)
+            st.markdown("<h2>Secure Account</h2>", unsafe_allow_html=True)
+            st.markdown("<p>Let's get you back inside safely.</p>", unsafe_allow_html=True)
         
     # --- RIGHT SIDE: DYNAMIC FORMS ---
     with card_col2:
@@ -245,7 +254,7 @@ if not st.session_state.logged_in:
                 password = st.text_input("* Password", type="password", placeholder="Enter your password")
                 
                 st.write("") 
-                submit = st.form_submit_button("Sign In", type="primary", width='stretch')
+                submit = st.form_submit_button("Sign In", type="primary", use_container_width=True)
                 
                 if submit:
                     if not email or not password:
@@ -263,13 +272,11 @@ if not st.session_state.logged_in:
             st.write("")
             btn_col1, btn_col2 = st.columns(2)
             with btn_col1:
-                # FIXED: use_container_width=True -> width='stretch'
-                if st.button("Forgot Password?", width='stretch'):
+                if st.button("Forgot Password?", use_container_width=True):
                     st.session_state.auth_view = "Reset Password"
                     st.rerun()
             with btn_col2:
-                # FIXED: use_container_width=True -> width='stretch'
-                if st.button("Create an account", width='stretch'):
+                if st.button("Create an account", use_container_width=True):
                     st.session_state.auth_view = "Register"
                     st.rerun()
 
@@ -291,8 +298,7 @@ if not st.session_state.logged_in:
                 with c4: confirm_password = st.text_input("* Confirm", type="password")
                 
                 st.write("")
-                # FIXED: use_container_width=True -> width='stretch'
-                submit = st.form_submit_button("Register", type="primary", width='stretch')
+                submit = st.form_submit_button("Register", type="primary", use_container_width=True)
                 
                 if submit:
                     if not first_name or not last_name or not email or not phone or not password or not confirm_password:
@@ -314,8 +320,7 @@ if not st.session_state.logged_in:
                         else:
                             st.error("⚠️ Email already registered.")
             
-            # FIXED: use_container_width=True -> width='stretch'
-            if st.button("Back to Sign In", width='stretch'):
+            if st.button("Back to Sign In", use_container_width=True):
                 st.session_state.auth_view = "Sign In"
                 st.rerun()
 
@@ -330,8 +335,7 @@ if not st.session_state.logged_in:
                 updated_password = st.text_input("* New Password", type="password")
                 
                 st.write("")
-                # FIXED: use_container_width=True -> width='stretch'
-                submit = st.form_submit_button("Update Password", type="primary", width='stretch')
+                submit = st.form_submit_button("Update Password", type="primary", use_container_width=True)
                 
                 if submit:
                     if not verify_email or not verify_phone or not updated_password:
@@ -347,25 +351,81 @@ if not st.session_state.logged_in:
                         else:
                             st.error("⚠️ Verification failed. Data does not match.")
                             
-            # FIXED: use_container_width=True -> width='stretch'
-            if st.button("Back to Sign In", width='stretch'):
+            if st.button("Back to Sign In", use_container_width=True):
                 st.session_state.auth_view = "Sign In"
                 st.rerun()
 
 # ==========================================
 # --- MAIN APP ROUTER (LOGGED IN) ---
 # ==========================================
-
 else:
+    # ==========================================
+    # --- PURE CSS: PREMIUM 3D ROUND SIDEBAR ---
+    # ==========================================
+    st.markdown("""
+        <style>
+        [data-testid="stSidebar"] {
+            background-color: #111827 !important; 
+            border-right: 1px solid #334155 !important; 
+        }
+        
+        [data-testid="stSidebar"] button {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%) !important;
+            backdrop-filter: blur(10px) !important;
+            -webkit-backdrop-filter: blur(10px) !important;
+            color: #94A3B8 !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            border-top: 1px solid rgba(255, 255, 255, 0.2) !important;
+            border-radius: 50px !important; 
+            box-shadow: 0 8px 20px 0 rgba(0, 0, 0, 0.2) !important;
+            transition: all 0.3s ease !important;
+            font-weight: 600 !important;
+            padding: 10px 0 !important;
+        }
+        [data-testid="stSidebar"] button:hover {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(239, 68, 68, 0.05) 100%) !important; 
+            color: #F8FAFC !important; 
+            border-color: rgba(239, 68, 68, 0.5) !important;
+            border-top: 1px solid rgba(255, 255, 255, 0.3) !important;
+            box-shadow: 0 8px 25px 0 rgba(239, 68, 68, 0.2) !important;
+            transform: translateY(-2px);
+        }
+        </style>
+    """, unsafe_allow_html=True)
+
     # 1. Build the Premium Sidebar
     with st.sidebar:
-        # App Branding
-        st.markdown("<h2 style='color:#0F172A; margin-bottom: 0;'>🧠 Study OS</h2>", unsafe_allow_html=True)
-        st.markdown(f"<p style='color:#64748B; font-size: 0.9rem; margin-top: 0;'>Welcome, {st.session_state.user_info.get('first_name', 'Student')}</p>", unsafe_allow_html=True)
         
-        st.write("") # Spacer
+        # ==========================================
+        # --- 3D GLASS BRANDING CARD ---
+        # ==========================================
+        st.markdown("""
+            <div style="
+                background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%);
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3), inset 0 2px 4px rgba(255, 255, 255, 0.02);
+                border-radius: 30px; 
+                padding: 20px 15px;
+                margin: 5px 10px 25px 10px; 
+                text-align: center;
+                transition: transform 0.3s ease;
+            ">
+                <h2 style='color: #F8FAFC; margin: 0 0 5px 0; font-weight: 800; letter-spacing: 0.5px; font-size: 1.6rem; text-shadow: 0 4px 6px rgba(0,0,0,0.5);'>
+                    🧠 Study OS
+                </h2>
+                <div style='height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent); margin: 12px 10px;'></div>
+                <p style='color: #94A3B8; font-size: 0.9rem; margin: 0; letter-spacing: 0.3px;'>
+                    Welcome, <span style='color: #818CF8; font-weight: 700;'>{first_name}</span>
+                </p>
+            </div>
+        """.format(first_name=st.session_state.user_info.get('first_name', 'Student')), unsafe_allow_html=True)
         
-        # The Vertical Navigation Menu (Added Profile back here)
+        # ==========================================
+        # --- PERFECT ROUND PILL NAVIGATION MENU ---
+        # ==========================================
         selected_page = option_menu(
             menu_title=None, 
             options=["Dashboard", "Profile", "AI Tutor", "PDF Q&A", "Quiz", "Study Plan"],
@@ -377,35 +437,52 @@ else:
                     "background-color": "transparent"
                 },
                 "icon": {
-                    "color": "#64748B", 
-                    "font-size": "1.1rem"
+                    "color": "#94A3B8", 
+                    "font-size": "1.2rem"
                 }, 
                 "nav-link": {
                     "font-size": "0.95rem", 
                     "text-align": "left", 
-                    "margin": "4px 0px", 
-                    "color": "#475569",
-                    "border-radius": "8px",
-                    "padding": "12px 15px",
-                    "background-color": "transparent"
+                    "margin": "8px 15px", 
+                    "color": "#CBD5E1", 
+                    "border-radius": "50px !important", 
+                    "padding": "12px 20px",
+                    "background-color": "transparent", 
+                    "transition": "all 0.3s ease"
+                },
+                "nav-link:hover": {
+                    "background-color": "rgba(255, 255, 255, 0.05) !important", 
+                    "border-radius": "50px !important" 
                 },
                 "nav-link-selected": {
-                    "background-color": "#EFF6FF !important", 
-                    "color": "#2563EB !important",            
+                    "background-color": "rgba(99, 102, 241, 0.15) !important", 
+                    "color": "#818CF8 !important",            
                     "font-weight": "600",
-                    "border": "1px solid #BFDBFE"
+                    "border": "1px solid rgba(99, 102, 241, 0.3) !important",
+                    "border-top": "1px solid rgba(255, 255, 255, 0.2) !important", 
+                    "border-radius": "50px !important", 
+                    "box-shadow": "0 6px 15px rgba(0, 0, 0, 0.2), inset 0 2px 4px rgba(255, 255, 255, 0.05) !important"
                 },
             }
         )
         
-        st.markdown("<br><br><br>", unsafe_allow_html=True) # Push logout to bottom
-        st.markdown("---")
+        st.markdown("<br>", unsafe_allow_html=True) 
+        
+        # Custom sleek divider
+        st.markdown("""
+            <hr style="border: none; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent); margin-bottom: 20px; width: 80%; margin-left: auto; margin-right: auto;">
+        """, unsafe_allow_html=True)
         
         # --- MODIFIED LOGOUT BUTTON ---
-        if st.button("Logout 🚪", width='stretch'):
-            logout_confirmation_popup() # Call the new popup instead of instantly logging out!
+        col1, col2, col3 = st.columns([0.1, 1, 0.1]) 
+        with col2:
+            if st.button("🚪 Logout", width='stretch'):
+                logout_confirmation_popup() 
 
-    # 2. Page Routing Logic based on Sidebar selection
+    # ==========================================
+    # --- LAZY LOADING ROUTER ---
+    # Only loads the heavy libraries AFTER login, making the website instant!
+    # ==========================================
     with st.container():
         st.write("") # Top padding
         
