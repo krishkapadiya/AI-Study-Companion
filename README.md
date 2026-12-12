@@ -309,22 +309,6 @@ The app uses a custom dark theme defined in `.streamlit/config.toml`:
 
 Additional custom styles are applied via `assets/style.css`.
 
----
-
-## 🧪 Running Tests
-
-```bash
-# Run all tests
-python -m pytest tests/
-
-# Run a specific test file
-python -m pytest tests/test_auth.py
-python -m pytest tests/test_database.py
-python -m pytest tests/test_pdf_qa.py
-python -m pytest tests/test_quiz.py
-```
-
----
 
 ## 🔒 Security Notes
 
